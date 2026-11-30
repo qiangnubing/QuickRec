@@ -21,7 +21,7 @@ A Windows desktop screen region recording tool. Drag to select any region of you
 - Customizable save location, defaulting to the Windows **Videos** folder; if that folder is not writable, QuickRec automatically switches to an `output` folder in the application directory on startup and shows a notice in the bottom hint line.
 - Folder selection uses a built-in pure-Tk directory picker instead of Windows Shell dialogs, preventing hangs in restricted environments.
 - After recording starts, the main window automatically hides to the system tray and a countdown overlay appears in the bottom-right corner of the target monitor with a **Stop** button to finish and save at any time.
-- Clicking the minimize button in the top-right corner also hides the window to the system tray; you can restore the main window from the tray menu.
+- Clicking the minimize button in the top-right corner minimizes the window to the taskbar; clicking the close button hides it to the system tray. Left-click the tray icon to quickly restore the main window, or right-click to open the menu (show the main window or exit).
 - The countdown overlay enables capture exclusion (Windows 10 2004+) so it does not appear in the recorded video whenever supported.
 - When recording finishes, the main window automatically reappears with a pure-Tk modal dialog centered over the main window, showing the file name, duration, file size, video quality, and audio info, along with a button to open the containing folder.
 - Automatically avoids duplicate file name collisions; remembers your last used duration, quality settings, audio devices, language, and save location.
@@ -156,11 +156,12 @@ Region selection shortcuts:
 | Cancel selection | `Esc` |
 | Cancel selection (mouse) | Right-click |
 
-Minimizing the window:
+Minimizing, closing & system tray:
 
-- Clicking the minimize button while idle removes the window from the taskbar and hides it to the system tray.
-- Right-click the tray icon and select **Show QuickRec** to restore it.
-- The window also hides to the tray during recording and automatically reappears once recording finishes.
+- Clicking the minimize button while idle minimizes the window to the taskbar.
+- Clicking the close button while idle removes the window from the taskbar and hides it to the system tray.
+- In the system tray: left-click the icon to quickly restore the main window; right-click to open the menu (**Show QuickRec** / **Exit** while idle, or **Stop and save** / **Cancel recording** / **Exit (discard recording)** during recording).
+- During recording, the main window also hides to the tray and automatically reappears once recording finishes.
 
 ## Output & Configuration
 
@@ -179,7 +180,7 @@ Minimizing the window:
 - The mouse cursor is composited frame-by-frame into the video; unchecking **Record cursor** excludes it from the output video.
 - High resolution + high frame rate (e.g., 4K / 60 FPS) automatically enables GPU hardware encoding on supported graphics cards to significantly lower CPU load, though high-bitrate and long recordings still consume substantial disk space—make sure the target drive has enough free space.
 - Excluding the countdown overlay from the recording relies on the Windows 10 2004+ capture-exclusion API; on older Windows versions, the countdown may appear in the video if it overlaps the selected region.
-- System tray integration depends on Windows Explorer. When running in a low-integrity or restricted process where the tray is unavailable, QuickRec falls back to minimizing to the taskbar and continues recording until completion.
+- System tray integration depends on Windows Explorer. When running in a low-integrity or restricted process where the tray is unavailable, QuickRec falls back to minimizing to the taskbar during recording until completion, and exits directly when clicking the close button while idle.
 
 ## Project Structure
 
@@ -222,6 +223,6 @@ Minimizing the window:
 python -m unittest discover -s tests -v
 ```
 
-Test coverage includes frame-by-frame recording scheduling, high-FPS frame padding, `MAX` unlimited recording stop, Win32 GDI capture and localized cursor patching, hardware encoder probing and small-region fallback, automatic fallback to `libx264` on first-frame pipe errors, frame-by-frame cursor compositing, stop and cancel behavior, FPS/bitrate/duration validation, audio/video muxing commands, audio device name deduplication, multi-monitor virtual screen and negative-coordinate mapping, cross-monitor action bar and countdown placement, parent-centered modal dialogs, region normalization, output filename deduplication, write-permission probing, the Tk directory picker, paths with Chinese characters or spaces, settings persistence and corrupted-config fallback, anti-aliased rounded widget and indicator rendering, and bilingual copy & language fallback.
+Test coverage includes frame-by-frame recording scheduling, high-FPS frame padding, `MAX` unlimited recording stop, Win32 GDI capture and localized cursor patching, hardware encoder probing and small-region fallback, automatic fallback to `libx264` on first-frame pipe errors, frame-by-frame cursor compositing, stop and cancel behavior, FPS/bitrate/duration validation, audio/video muxing commands, audio device name deduplication, multi-monitor virtual screen and negative-coordinate mapping, cross-monitor action bar and countdown placement, parent-centered modal dialogs, region normalization, output filename deduplication, write-permission probing, the Tk directory picker, paths with Chinese characters or spaces, settings persistence and corrupted-config fallback, anti-aliased rounded widget and indicator rendering, bilingual copy & language fallback, and system tray left/right-click & window minimize/close-to-tray behavior.
 
-The UI and real recordings have been manually verified on Windows: launching the main window, switching between Chinese and English, region selection, 60s and `MAX` presets, the countdown stop button, custom duration, H.264 video, cursor rendering, system audio + microphone mixing, early stop, cancellation, completion dialog, minimize-to-tray behavior, restricted-directory fallback, built-in folder picker, and MP4 playback.
+The UI and real recordings have been manually verified on Windows: launching the main window, switching between Chinese and English, region selection, 60s and `MAX` presets, the countdown stop button, custom duration, H.264 video, cursor rendering, system audio + microphone mixing, early stop, cancellation, completion dialog, minimize-to-taskbar, close-to-tray and tray left/right-click behavior, restricted-directory fallback, built-in folder picker, and MP4 playback.

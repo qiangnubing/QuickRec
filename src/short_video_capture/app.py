@@ -125,7 +125,6 @@ class RecorderApp:
         self._stop_event: threading.Event | None = None
         self._events: queue.Queue[WindowEvent] = queue.Queue()
         self._poll_job: str | None = None
-        self._hide_job: str | None = None
         self._destroyed = False
         self._pending_directory: Path | None = None
         self._duration_seconds = settings.duration_seconds
@@ -139,7 +138,6 @@ class RecorderApp:
         self._cancel_requested = False
         self._stop_requested = False
         self._exit_when_done = False
-        self._tray_hide_failed = False
         self._audio_devices = AudioDevices((), (), None, None)
         self._system_device_map: dict[str, str] = {}
         self._microphone_device_map: dict[str, str] = {}
@@ -186,7 +184,6 @@ class RecorderApp:
         # 首次启动也立即生成程序目录下的 settings.json，用户无需关闭程序
         # 就能看到并备份自己的选项。
         self._save_settings()
-        self.root.bind("<Unmap>", self._on_root_unmap, add="+")
         self._poll_job = self.root.after(100, self._poll_events)
 
     @staticmethod
@@ -202,8 +199,8 @@ class RecorderApp:
     @staticmethod
     def _idle_status() -> str:
         return tr(
-            "录制时自动隐藏到系统托盘；最小化窗口也会隐藏到托盘。",
-            "Recording hides to the system tray; minimizing also hides it.",
+            "录制或关闭窗口时隐藏到系统托盘；左键托盘恢复，右键打开菜单。",
+            "Recording or closing hides to tray; left-click to restore, right-click for menu.",
         )
 
     @staticmethod
@@ -1279,12 +1276,24 @@ class RecorderApp:
         items = (
             self._recording_menu() if mode == "recording" else self._idle_menu()
         )
+        left_click_command: TrayCommand | None = (
+            None if mode == "recording" else "show"
+        )
         tooltip = (
             tr("QuickRec 录制中 · 右键停止或取消", "QuickRec recording · right-click to stop")
             if mode == "recording"
-            else tr("QuickRec · 右键显示或退出", "QuickRec · right-click to show or exit")
+            else tr(
+                "QuickRec · 左键显示主界面，右键打开菜单",
+                "QuickRec · left-click to show, right-click for menu",
+            )
         )
-        tray = TrayIcon(tooltip, ICON_ICO, self._on_tray_command, items)
+        tray = TrayIcon(
+            tooltip,
+            ICON_ICO,
+            self._on_tray_command,
+            items,
+            left_click_command=left_click_command,
+        )
         try:
             tray.start()
         except TrayError as exc:
@@ -1383,7 +1392,7 @@ class RecorderApp:
             self._stop_event.set()
 
     def _show_from_tray(self) -> None:
-        if self._state != _IDLE:
+        if self._state != _IDLE or self._tray is None:
             return
         self._stop_tray()
         self._restore_main()
@@ -1399,39 +1408,6 @@ class RecorderApp:
         self._stop_event.set()
         if self._countdown is not None:
             self._countdown.mark_stopping()
-
-    def _on_root_unmap(self, event: tk.Event) -> None:
-        if self._destroyed or event.widget is not self.root:
-            return
-        if self._state != _IDLE or self._tray is not None or self._tray_hide_failed:
-            return
-        if self._hide_job is not None:
-            try:
-                self.root.after_cancel(self._hide_job)
-            except tk.TclError:
-                pass
-        self._hide_job = self.root.after(80, self._hide_to_tray_if_minimized)
-
-    def _hide_to_tray_if_minimized(self) -> None:
-        self._hide_job = None
-        if self._state != _IDLE or self._tray is not None:
-            return
-        try:
-            if self.root.state() != "iconic":
-                return
-        except tk.TclError:
-            return
-        if not self._start_tray("idle"):
-            self._tray_hide_failed = True
-            LOGGER.warning("托盘不可用，窗口保留在任务栏。")
-            return
-        try:
-            if self.root.state() != "iconic":
-                self._stop_tray()
-                return
-            self.root.withdraw()
-        except tk.TclError:
-            self._stop_tray()
 
     def _handle_recording_done(self, payload: object) -> None:
         if not isinstance(payload, RecordingResult):
@@ -1650,6 +1626,20 @@ class RecorderApp:
             )
         )
 
+    def _hide_to_tray(self) -> bool:
+        if self._state != _IDLE:
+            return False
+        self._save_settings()
+        if not self._start_tray("idle"):
+            LOGGER.warning("系统托盘不可用，无法隐藏到托盘。")
+            return False
+        try:
+            self.root.withdraw()
+        except tk.TclError:
+            self._stop_tray()
+            return False
+        return True
+
     def _on_close(self) -> None:
         if self._state == _RECORDING:
             should_exit = ask_yes_no(
@@ -1674,6 +1664,9 @@ class RecorderApp:
             if self._selector is not None:
                 self._selector.cancel()
             self.root.after(80, self._destroy)
+            return
+
+        if self._state == _IDLE and self._hide_to_tray():
             return
 
         self._destroy()

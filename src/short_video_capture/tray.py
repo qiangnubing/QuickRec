@@ -117,10 +117,13 @@ class TrayIcon:
         icon_path: Path,
         on_command: Callable[[TrayCommand], None],
         menu_items: Sequence[TrayMenuItem | None] | None = None,
+        *,
+        left_click_command: TrayCommand | None = None,
     ) -> None:
         self._tooltip = tooltip
         self._icon_path = icon_path
         self._on_command = on_command
+        self._left_click_command = left_click_command
         if menu_items is None:
             menu_items = (
                 (tr("停止并保存", "Stop and save"), "stop"),
@@ -391,7 +394,15 @@ class TrayIcon:
     ) -> int:
         if message == WM_TRAY_CALLBACK:
             event = lparam & 0xFFFF
-            if event in (WM_LBUTTONUP, WM_RBUTTONUP, WM_CONTEXTMENU):
+            if event == WM_LBUTTONUP:
+                if self._left_click_command is not None and not self._menu_open:
+                    if self._hwnd:
+                        try:
+                            ctypes.windll.user32.SetForegroundWindow(self._hwnd)
+                        except OSError:
+                            pass
+                    self._emit(self._left_click_command)
+            elif event in (WM_RBUTTONUP, WM_CONTEXTMENU):
                 self._show_menu()
             return 0
         if message == WM_CLOSE:
